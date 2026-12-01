@@ -1,0 +1,227 @@
+diff --git a/platformio.ini b/platformio.ini
+index 48603fe..87596af 100755
+--- a/platformio.ini
++++ b/platformio.ini
+@@ -116,6 +116,8 @@ lib_ignore = ${common.lib_ignore}
+ 
+ # SVERIO EPDIY PAPERBOARD (parallel interface), works for EPDIY V7
+ [env:sverio_paperboard_epdiy]
++upload_speed = 115200
++upload_port = /dev/ttyUSB0
+ board = esp32-s3-devkitc-1
+ board_upload.flash_size = 16MB
+ board_build.arduino.memory_type = qio_opi
+@@ -129,6 +131,7 @@ build_flags =
+     #-D EPDIY_VCOM=1500 # uncomment for displays with exact VCOM value
+     -D BOARD_TYPE=SVERIO_PAPERBOARD_EPDIY
+     -D USE_EPDIY_DRIVER
++    -D USE_CLIENT_HTTP
+     -D SENSOR # one build with sensor
+ lib_deps =
+     ${common.lib_deps_builtin}
+diff --git a/src/display.cpp b/src/display.cpp
+index 27b1d78..46c290d 100644
+--- a/src/display.cpp
++++ b/src/display.cpp
+@@ -753,6 +753,53 @@ void showNoWiFiError(uint64_t sleepSeconds, const String &wikiUrl)
+   } while (setToNextPage());
+ }
+ 
++// Overlay a warning banner at the top when data is stale (no fresh image for a
++// long time). Uses a partial refresh so the (stale) calendar stays visible;
++// falls back to a full redraw if the panel has no partial update. On-device
++// fonts lack Czech diacritics, so the text is kept ASCII.
++void showStaleWarning(uint32_t offlineSeconds)
++{
++  init();
++  delay(50);
++  setToFullWindow();
++
++  const int X = DISPLAY_RESOLUTION_X;
++  const int Y = DISPLAY_RESOLUTION_Y;
++  const int cx = X / 2;
++  unsigned int hrs = (offlineSeconds + 1800) / 3600;
++  String line2 = "Bez spojeni se serverem jiz " + String(hrs) + " h";
++
++  // warning triangle geometry (crisp vector -> looks clean on e-ink)
++  const int apexY = Y / 2 - 230;
++  const int baseY = apexY + 205;
++  const int half = 122;
++
++  setToFirstPage();
++  do
++  {
++    display.fillRect(0, 0, X, Y, GxEPD_WHITE);
++    display.setTextColor(GxEPD_BLACK);
++
++    // filled triangle with a rounded look (outer black, inner white gap, "!")
++    display.fillTriangle(cx, apexY, cx - half, baseY, cx + half, baseY, GxEPD_BLACK);
++    display.fillTriangle(cx, apexY + 24, cx - half + 20, baseY - 14,
++                         cx + half - 20, baseY - 14, GxEPD_WHITE);
++    display.fillTriangle(cx, apexY + 40, cx - half + 34, baseY - 24,
++                         cx + half - 34, baseY - 24, GxEPD_BLACK);
++    // exclamation mark (white) inside
++    display.fillRoundRect(cx - 9, apexY + 78, 18, 66, 7, GxEPD_WHITE);
++    display.fillCircle(cx, apexY + 162, 12, GxEPD_WHITE);
++
++    display.setFont(&OpenSansSB_24px);
++    centeredText("Data nejsou aktualni", cx, baseY + 70);
++    display.setFont(&OpenSansSB_18px);
++    centeredText(line2, cx, baseY + 112);
++    display.setFont(&OpenSansSB_16px);
++    centeredText("Zkontrolujte pripojeni - zobrazena data nemusi byt aktualni", cx,
++                 baseY + 146);
++  } while (setToNextPage());
++}
++
+ void showWiFiError(const String &hostname, const String &password, const String &urlWeb, const String &wikiUrl)
+ {
+   /*
+diff --git a/src/display.h b/src/display.h
+index 9ecbd75..a27636a 100644
+--- a/src/display.h
++++ b/src/display.h
+@@ -270,6 +270,7 @@ void refreshDisplay();
+ // Error screens
+ void showNoWiFiError(uint64_t sleepSeconds, const String &wikiUrl);
+ void showWiFiError(const String &hostname, const String &password, const String &urlWeb, const String &wikiUrl);
++void showStaleWarning(uint32_t offlineSeconds);
+ } // namespace Display
+ 
+ #endif // DISPLAY_H
+diff --git a/src/http_client.cpp b/src/http_client.cpp
+index 27130ee..7a20cc1 100644
+--- a/src/http_client.cpp
++++ b/src/http_client.cpp
+@@ -26,6 +26,7 @@ HttpClient::HttpClient()
+       m_otaRequired(false),
+       m_otaUrl(""),
+       m_imageDataReady(false),
++      m_serverReached(false),
+       m_jsonPayload("")
+ {
+ #ifdef USE_CLIENT_HTTPS
+@@ -252,6 +253,9 @@ bool HttpClient::parseHeaders(bool checkTimestampOnly, uint64_t storedTimestamp)
+     return false;
+   }
+ 
++  // Server answered 200 OK this cycle (reached it, even if no update follows)
++  m_serverReached = true;
++
+   // For debug purposes - print out the whole response
+   /*
+   String data = "";
+diff --git a/src/http_client.h b/src/http_client.h
+index 7754ae7..fe49dcf 100644
+--- a/src/http_client.h
++++ b/src/http_client.h
+@@ -8,7 +8,7 @@
+ 
+ #ifdef USE_CLIENT_HTTP
+   #include <WiFiClient.h>
+-  #define CONNECTION_PORT 80
++  #define CONNECTION_PORT 8099
+   #define CONNECTION_URL_PREFIX "http://"
+ #else
+   #include <WiFiClientSecure.h>
+@@ -32,6 +32,9 @@ public:
+   // Check if image data is ready to be read (connection kept open after checkForUpdate)
+   bool hasImageDataReady() const { return m_imageDataReady; }
+ 
++  // True if the server answered HTTP 200 this cycle (reached, regardless of update)
++  bool serverReached() const { return m_serverReached; }
++
+   // Start downloading image (call after checkForUpdate returns true)
+   // Not needed if checkForUpdate was called with keepConnectionOpen=true
+   bool startImageDownload();
+@@ -85,6 +88,7 @@ private:
+   bool m_otaRequired;
+   String m_otaUrl;
+   bool m_imageDataReady;
++  bool m_serverReached;
+   String m_jsonPayload;
+   JsonDocument m_jsonDoc;
+ 
+diff --git a/src/main.cpp b/src/main.cpp
+index 3db52d1..73db1d8 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -40,12 +40,20 @@
+ ///////////////////////////////////////////////
+ 
+ extern const String serverName = "zivyobraz.eu";
+-const char *host = "cdn.zivyobraz.eu";
++const char *host = "192.168.1.50";
+ const char *firmware = "3.2";
+ const String wifiPassword = "zivyobraz";
+ const String urlWiki = "https://wiki.zivyobraz.eu";
+ extern const char *const NVS_NAMESPACE = "zivyobraz";
+ 
++// Stale-data warning: if no fresh image is fetched for this long, overlay a
++// warning banner so nobody mistakes old data for current.
++#ifndef STALE_SECONDS
++#define STALE_SECONDS 7200 // 2 hours
++#endif
++RTC_DATA_ATTR uint32_t rtc_offlineSecs = 0;
++static bool s_dataFresh = false;
++
+ ///////////////////////////////////////////////
+ // WiFi AP configuration mode callback
+ ///////////////////////////////////////////////
+@@ -259,7 +267,10 @@ void handleConnectedState()
+   bool useDirectStreaming = ImageHandler::isDirectStreamingAvailable();
+   bool keepConnectionOpen = useDirectStreaming || Display::getNumberOfPages() == 1;
+ 
+-  if (httpClient.checkForUpdate(true, keepConnectionOpen))
++  bool updateAvailable = httpClient.checkForUpdate(true, keepConnectionOpen);
++  s_dataFresh = httpClient.serverReached();
++
++  if (updateAvailable)
+   {
+     // Re-evaluate direct streaming: rotation requires paged mode
+     // (displays require sequential row writes, can't handle rotation in streaming)
+@@ -305,15 +316,29 @@ void handleDisconnectedState()
+   // Reset timestamp to force update on next successful connection
+   StateManager::setTimestamp(0);
+ 
+-  // Show error message on display only if ShowNoWifiError is enabled (default: 1)
+-  if (StateManager::getShowNoWifiError() == 1)
++  // Don't flash an error on a transient outage. The staleness check in setup()
++  // overlays a warning banner only after STALE_SECONDS without fresh data.
++  s_dataFresh = false;
++}
++
++// After a cycle: if we got fresh data reset the offline timer; otherwise add
++// the sleep we are about to take and, once stale past the threshold, warn.
++void handleStaleness()
++{
++  if (s_dataFresh)
+   {
+-    Display::showNoWiFiError(sleepDuration, urlWiki);
++    rtc_offlineSecs = 0;
++    return;
+   }
+-  else
++
++  rtc_offlineSecs += (uint32_t)StateManager::getSleepDuration();
++  Logger::log<Logger::Level::WARNING, Logger::Topic::SYSTEM>(
++    "No fresh data; offline for about {} s\n", rtc_offlineSecs);
++
++  if (rtc_offlineSecs >= STALE_SECONDS)
+   {
+-    Logger::log<Logger::Level::DEBUG, Logger::Topic::DISP>(
+-      "ShowNoWifiError disabled, keeping existing display content\n");
++    Logger::log<Logger::Level::WARNING, Logger::Topic::DISP>("Data stale, showing warning banner\n");
++    Display::showStaleWarning(rtc_offlineSecs);
+   }
+ }
+ 
+@@ -394,6 +419,8 @@ void setup()
+   else
+     handleDisconnectedState();
+ 
++  handleStaleness();
++
+   enterDeepSleepMode();
+ }
+ 

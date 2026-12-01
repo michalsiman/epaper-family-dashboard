@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.pio/
+.piovenv/
+*.bin
+preview.png
+.DS_Store

@@ -1,0 +1,47 @@
+name: E-paper Render (rodinný kalendář)
+version: "0.1.0"
+slug: epaper_render
+description: Renderuje rodinný kalendář + počasí pro 9.7" e-paper (SVERIO PaperBoard), kompatibilní s protokolem Živého obrazu
+url: "https://github.com/"
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+init: false
+hassio_api: false
+homeassistant_api: true
+ports:
+  8099/tcp: 8099
+ports_description:
+  8099/tcp: HTTP endpoint pro e-paper (POST /index.php, GET / = náhled)
+options:
+  lat: 49.627
+  lon: 13.159
+  days: 4
+  refresh_minutes: 60
+  night_from: 23
+  night_to: 6
+  venku_entity: sensor.outdoor_temp_avg
+  floor_entity: sensor.floor_temp
+  calendars:
+    - key: me
+      entity: calendar.me
+    - key: ema
+      entity: calendar.ema
+    - key: tobias
+      entity: calendar.tobias
+    - key: klara
+      entity: ""
+schema:
+  lat: float
+  lon: float
+  days: int(1,7)
+  refresh_minutes: int(5,1440)
+  night_from: int(0,23)
+  night_to: int(0,23)
+  venku_entity: str
+  floor_entity: str
+  calendars:
+    - key: str
+      entity: str?
