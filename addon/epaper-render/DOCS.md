@@ -44,6 +44,11 @@ calendars:
 `key` je interní označení osoby (pořadí řádků: `me`, `ema`, `tobias`, `klara`).
 Až Klára dostane kalendář, stačí doplnit jeho `entity`.
 
+Každá osoba může mít kromě `entity` i volitelné pole **`ics`** — URL externího
+iCalendar feedu (např. sdílený Outlook/Office365). Události z entity i z ICS se
+sloučí do jednoho řádku. (Tajnou ICS URL dej do *Configuration*, ne do souboru.)
+
+
 ## Firmware desky
 
 V `zivyobraz-fw` (prostředí `sverio_paperboard_epdiy`):

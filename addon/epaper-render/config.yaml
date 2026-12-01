@@ -27,6 +27,7 @@ options:
   calendars:
     - key: me
       entity: calendar.me
+      ics: ""          # volitelně: extra iCalendar URL, sloučí se s entitou
     - key: ema
       entity: calendar.ema
     - key: tobias
@@ -45,3 +46,4 @@ schema:
   calendars:
     - key: str
       entity: str?
+      ics: str?

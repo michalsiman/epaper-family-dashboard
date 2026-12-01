@@ -58,6 +58,8 @@ viz [`firmware/README.md`](firmware/README.md).
 
 - Moderní full-bleed vzhled (Open Sans), **4 dny** (dnes/zítra/pozítří/+den)
 - Řádky osob s **emoji avatary**, počasí, aktuální teploty, **svátek dnes i zítra**
+- **Více zdrojů na osobu** — HA kalendářová entita a/nebo externí **iCalendar (.ics)**
+  URL (např. sdílený Outlook/Office365), sloučené do jednoho řádku
 - **Varování „data nejsou aktuální"** přímo na displeji, když se deska 2 h
   nepřipojí k serveru (aby nikdo nekoukal na stará data)
 - **Telemetrie do HA** — add-on z toho, co deska posílá, vytvoří senzory

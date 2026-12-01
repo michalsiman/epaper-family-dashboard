@@ -22,6 +22,9 @@ EVENTS = [
     ev("tobias", "2026-12-02T15:00", "Pingpong"),
     ev("tobias", "2026-12-02T17:00", "Florbal"),
     ev("klara", "2026-12-04T09:00", "Volno"),
+    ev("me", "2026-12-01T09:00", "Porada"),
+    ev("me", "2026-12-01T12:00", "Oběd s klientem"),
+    ev("me", "2026-12-02T10:00", "Standup"),
     ev("me", "2026-12-03T18:00", "Schůzka"),
 ]
 panel = Panel(

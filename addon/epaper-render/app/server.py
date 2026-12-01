@@ -29,6 +29,7 @@ from io import BytesIO
 from render import Panel, render_dashboard, quantize_8g
 from weather import fetch_weather_safe
 from ha import fetch_events, expand_all_day_spans, set_state, get_state_value
+from ics import fetch_ics_events
 from namedays import nameday
 
 # ---------------------------------------------------------------- config -----
@@ -51,7 +52,7 @@ _SUP = os.environ.get("SUPERVISOR_TOKEN")
 if _SUP:
     HA_BASE, HA_TOKEN = "http://supervisor/core", _SUP
 else:
-    HA_BASE = opt("ha_url", "HA_URL", "http://192.168.1.50")
+    HA_BASE = opt("ha_url", "HA_URL", "http://192.168.0.24")
     HA_TOKEN = opt("ha_token", "HA_TOKEN", "")
 
 LAT = float(opt("lat", "LAT", 49.627))
@@ -64,7 +65,7 @@ NIGHT_TO = int(opt("night_to", "NIGHT_TO", 6))
 VENKU_ENTITY = opt("venku_entity", "VENKU_ENTITY", "sensor.outdoor_temp_avg")
 FLOOR_ENTITY = opt("floor_entity", "FLOOR_ENTITY", "sensor.floor_temp")
 STATE_TTL = 300
-RENDER_VERSION = "7"  # bump to force a redraw after a visual-only change
+RENDER_VERSION = "8"  # bump to force a redraw after a visual-only change
 
 
 def _fmt_temp(v) -> str:
@@ -74,19 +75,23 @@ def _fmt_temp(v) -> str:
         return ""
 
 
-def _mapping() -> list[tuple[str, str | None]]:
+def _calendars() -> list[dict]:
     cals = _OPTS.get("calendars")
     if cals:
-        return [(c["key"], c.get("entity") or None) for c in cals]
+        return cals
     return [
-        ("me", "calendar.me"),
-        ("ema", "calendar.ema"),
-        ("tobias", "calendar.tobias"),
-        ("klara", None),
+        {"key": "me", "entity": "calendar.me"},
+        {"key": "ema", "entity": "calendar.ema"},
+        {"key": "tobias", "entity": "calendar.tobias"},
+        {"key": "klara", "entity": None},
     ]
 
 
-MAPPING = _mapping()
+CALS = _calendars()
+# HA calendar entities per person (entity may be None)
+HA_MAPPING = [(c["key"], c.get("entity") or None) for c in CALS]
+# extra remote iCalendar (.ics) URLs per person (merged with the HA entity)
+ICS_SOURCES = [(c["key"], c["ics"]) for c in CALS if c.get("ics")]
 
 # ---------------------------------------------------------------- state ------
 _lock = threading.Lock()
@@ -100,7 +105,9 @@ def build_state(now: dt.datetime):
     end = start + dt.timedelta(days=DAYS)
     day_dates = [start.date() + dt.timedelta(days=i) for i in range(DAYS)]
 
-    events = fetch_events(HA_BASE, HA_TOKEN, MAPPING, start, end)
+    events = fetch_events(HA_BASE, HA_TOKEN, HA_MAPPING, start, end)
+    for ics_key, ics_url in ICS_SOURCES:
+        events += fetch_ics_events(ics_url, ics_key, start, end)
     events = expand_all_day_spans(events, day_dates)
     w = fetch_weather_safe(LAT, LON)
     nd = nameday(now.date())
@@ -260,7 +267,8 @@ class Handler(BaseHTTPRequestHandler):
                 "requests_total": _req_count,
                 "last_request": _last_request or None,
                 "config": {"ha_base": HA_BASE, "days": DAYS,
-                           "mapping": [list(m) for m in MAPPING]},
+                           "mapping": [list(m) for m in HA_MAPPING],
+                "ics_sources": [k for k, _ in ICS_SOURCES]},
             }
             body = json.dumps(payload, ensure_ascii=False, indent=2).encode()
             self.send_response(200)
