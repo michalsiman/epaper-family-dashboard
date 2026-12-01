@@ -51,6 +51,17 @@ F_EVT = _f("Regular", 23)
 F_FOOT = _f("Regular", 15)
 F_EMOJI = ImageFont.truetype(str(_FD / "NotoEmoji.ttf"), 34)
 
+# event density tiers: (line_height, time_font, title_font) from roomy to dense.
+# The densest tier that fits all events in a cell is used.
+EVT_TIERS = [
+    (33, _f("Semibold", 23), _f("Regular", 23)),
+    (28, _f("Semibold", 20), _f("Regular", 20)),
+    (24, _f("Semibold", 18), _f("Regular", 18)),
+    (21, _f("Semibold", 16), _f("Regular", 16)),
+    (18, _f("Semibold", 14), _f("Regular", 14)),
+    (16, _f("Semibold", 13), _f("Regular", 13)),
+]
+
 CZ_DOW = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"]
 CZ_DOW_LONG = ["Pondělí", "Úterý", "Středa", "Čtvrtek", "Pátek", "Sobota", "Neděle"]
 CZ_MONTH = ["", "ledna", "února", "března", "dubna", "května", "června",
@@ -301,24 +312,35 @@ def render_dashboard(events: list[Event], panel: Panel, now: dt.datetime,
         for i, dd in enumerate(day_dates):
             cell = sorted(by_cell.get((key, dd), []), key=lambda e: e.start)
             cx = gx0 + i * col_w
-            ty = ry + 16
-            for e in cell:
-                if ty > ry + row_h - 26:
-                    d.text((cx + 20, ty), "…", font=F_EVT, fill=SOFT)
+            if not cell:
+                continue
+            # pick the densest tier that fits all events in the cell
+            avail = row_h - 24
+            lh, ftime, fevt = EVT_TIERS[-1]
+            for tlh, tft, tfe in EVT_TIERS:
+                if len(cell) * tlh <= avail:
+                    lh, ftime, fevt = tlh, tft, tfe
+                    break
+            ty = ry + 14
+            bottom = ry + row_h - 6
+            for idx, e in enumerate(cell):
+                if ty + lh > bottom:
+                    d.text((cx + 20, ty), f"+{len(cell) - idx} dalších",
+                           font=fevt, fill=FAINT)
                     break
                 if e.all_day:
-                    d.rounded_rectangle([cx + 18, ty, cx + col_w - 18, ty + 28],
-                                        radius=7, fill=WHITE, outline=INK, width=1)
-                    d.text((cx + 26, ty + 3), _trunc(d, e.title, F_TIME, col_w - 52),
-                           font=F_TIME, fill=INK)
-                    ty += 36
+                    d.rounded_rectangle([cx + 18, ty, cx + col_w - 18, ty + lh - 5],
+                                        radius=6, fill=WHITE, outline=INK, width=1)
+                    d.text((cx + 24, ty + 1), _trunc(d, e.title, ftime, col_w - 50),
+                           font=ftime, fill=INK)
+                    ty += lh
                 else:
                     tstr = e.start.strftime("%-H:%M")
-                    d.text((cx + 20, ty), tstr, font=F_TIME, fill=INK)
-                    tx = cx + 20 + d.textlength(tstr + " ", font=F_TIME)
-                    d.text((tx, ty), _trunc(d, e.title, F_EVT, cx + col_w - 18 - tx),
-                           font=F_EVT, fill=SOFT)
-                    ty += 33
+                    d.text((cx + 20, ty), tstr, font=ftime, fill=INK)
+                    tx = cx + 20 + d.textlength(tstr + " ", font=ftime)
+                    d.text((tx, ty), _trunc(d, e.title, fevt, cx + col_w - 18 - tx),
+                           font=fevt, fill=SOFT)
+                    ty += lh
 
     # ===== footer =====
     stamp = "aktualizováno " + now.strftime("%-d. %-m. %-H:%M")

@@ -60,6 +60,8 @@ viz [`firmware/README.md`](firmware/README.md).
 - Řádky osob s **emoji avatary**, počasí, aktuální teploty, **svátek dnes i zítra**
 - **Více zdrojů na osobu** — HA kalendářová entita a/nebo externí **iCalendar (.ics)**
   URL (např. sdílený Outlook/Office365), sloučené do jednoho řádku
+- **Adaptivní hustota** — den s hodně událostmi se vysází menším písmem a těsněji,
+  ať se vejdou (jinak „+N dalších"); den s málo událostmi zůstane velký
 - **Varování „data nejsou aktuální"** přímo na displeji, když se deska 2 h
   nepřipojí k serveru (aby nikdo nekoukal na stará data)
 - **Telemetrie do HA** — add-on z toho, co deska posílá, vytvoří senzory
