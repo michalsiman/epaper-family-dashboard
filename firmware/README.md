@@ -18,6 +18,9 @@ Tady je jen **patch** se změnami — upstream se neredistribuuje, naklonuješ s
   - `main.cpp` – `rtc_offlineSecs` (RTC paměť) + `handleStaleness()`.
   - `Display::showStaleWarning()` – výstražný trojúhelník + text (ASCII, on-device
     fonty neumí diakritiku).
+- **Auto-obnova při neúplném obrázku:** když přenos PNG dorazí useknutý
+  (`downloadAndDisplayImage` vrátí neúspěch), deska nejde spát na celou hodinu,
+  ale zkusí to znovu za `IMAGE_RETRY_SECONDS` (výchozí 90 s) a sama se opraví.
 
 ## Postup
 

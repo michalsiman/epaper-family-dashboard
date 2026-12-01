@@ -277,10 +277,15 @@ def render_dashboard(events: list[Event], panel: Panel, now: dt.datetime,
     for i, dd in enumerate(day_dates):
         cx = gx0 + i * col_w
         is_today = dd == today
-        label = special.get(i) or CZ_DOW_LONG[dd.weekday()]
+        sp = special.get(i)
+        if sp:
+            label = sp
+            sub = f"{CZ_DOW_LONG[dd.weekday()]} {dd.day}. {dd.month}."
+        else:
+            label = CZ_DOW_LONG[dd.weekday()]
+            sub = f"{dd.day}. {dd.month}."
         d.text((cx + 20, HEADER_H + 7), label, font=F_DAY, fill=INK if is_today else SOFT)
-        d.text((cx + 20, HEADER_H + 34), f"{CZ_DOW[dd.weekday()]} {dd.day}. {dd.month}.",
-               font=F_DAYSUB, fill=FAINT)
+        d.text((cx + 20, HEADER_H + 34), sub, font=F_DAYSUB, fill=FAINT)
         if is_today:
             d.rectangle([cx, HEADER_H + 1, cx + col_w, HEADER_H + 5], fill=INK)
 

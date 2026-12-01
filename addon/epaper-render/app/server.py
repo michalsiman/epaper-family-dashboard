@@ -52,7 +52,7 @@ _SUP = os.environ.get("SUPERVISOR_TOKEN")
 if _SUP:
     HA_BASE, HA_TOKEN = "http://supervisor/core", _SUP
 else:
-    HA_BASE = opt("ha_url", "HA_URL", "http://192.168.0.24")
+    HA_BASE = opt("ha_url", "HA_URL", "http://192.168.1.50")
     HA_TOKEN = opt("ha_token", "HA_TOKEN", "")
 
 LAT = float(opt("lat", "LAT", 49.627))
@@ -65,7 +65,7 @@ NIGHT_TO = int(opt("night_to", "NIGHT_TO", 6))
 VENKU_ENTITY = opt("venku_entity", "VENKU_ENTITY", "sensor.outdoor_temp_avg")
 FLOOR_ENTITY = opt("floor_entity", "FLOOR_ENTITY", "sensor.floor_temp")
 STATE_TTL = 300
-RENDER_VERSION = "8"  # bump to force a redraw after a visual-only change
+RENDER_VERSION = "10"  # bump to force a redraw after a visual-only change
 
 
 def _fmt_temp(v) -> str:
@@ -254,10 +254,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(png)
+        try:
+            self.wfile.flush()   # push all image bytes before doing anything else
+        except Exception:  # noqa: BLE001
+            pass
 
-        # after the device has its image, forward its telemetry into HA
+        # forward telemetry in the background so it never delays closing the
+        # connection (a blocking HA call here could stall the image stream)
         if mac or board:
-            push_telemetry(j)
+            threading.Thread(target=push_telemetry, args=(j,), daemon=True).start()
 
     def do_GET(self):
         if self.path.startswith("/status"):

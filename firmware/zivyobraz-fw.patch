@@ -143,10 +143,10 @@ index 7754ae7..fe49dcf 100644
    JsonDocument m_jsonDoc;
  
 diff --git a/src/main.cpp b/src/main.cpp
-index 3db52d1..73db1d8 100644
+index 3db52d1..5d29274 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -40,12 +40,20 @@
+@@ -40,12 +40,23 @@
  ///////////////////////////////////////////////
  
  extern const String serverName = "zivyobraz.eu";
@@ -162,13 +162,51 @@ index 3db52d1..73db1d8 100644
 +#ifndef STALE_SECONDS
 +#define STALE_SECONDS 7200 // 2 hours
 +#endif
++#ifndef IMAGE_RETRY_SECONDS
++#define IMAGE_RETRY_SECONDS 90 // retry soon if an image arrives incomplete
++#endif
 +RTC_DATA_ATTR uint32_t rtc_offlineSecs = 0;
 +static bool s_dataFresh = false;
 +
  ///////////////////////////////////////////////
  // WiFi AP configuration mode callback
  ///////////////////////////////////////////////
-@@ -259,7 +267,10 @@ void handleConnectedState()
+@@ -106,8 +117,9 @@ void initializeWiFi()
+     Wireless::saveConnectionCache();
+ }
+ 
+-void downloadAndDisplayImage(HttpClient &httpClient)
++bool downloadAndDisplayImage(HttpClient &httpClient)
+ {
++  bool success = false;
+   // Start tracking download duration
+   StateManager::startDownloadTimer();
+ 
+@@ -157,6 +169,7 @@ void downloadAndDisplayImage(HttpClient &httpClient)
+ 
+     if (result == ImageHandler::ImageStreamingResult::Success)
+     {
++      success = true;
+       StateManager::endDownloadTimer();
+       Wireless::turnOff();
+ 
+@@ -236,6 +249,7 @@ void downloadAndDisplayImage(HttpClient &httpClient)
+ 
+     // Disable light sleep callback after refresh completes
+     Display::enableLightSleepDuringRefresh(false);
++    success = true;
+   }
+ 
+   // End refresh timing
+@@ -245,6 +259,7 @@ void downloadAndDisplayImage(HttpClient &httpClient)
+   // Show success indicator
+   Display::resetPixelColor(0, 0, 150, 0);
+ #endif
++  return success;
+ }
+ 
+ void handleConnectedState()
+@@ -259,7 +274,10 @@ void handleConnectedState()
    bool useDirectStreaming = ImageHandler::isDirectStreamingAvailable();
    bool keepConnectionOpen = useDirectStreaming || Display::getNumberOfPages() == 1;
  
@@ -180,7 +218,21 @@ index 3db52d1..73db1d8 100644
    {
      // Re-evaluate direct streaming: rotation requires paged mode
      // (displays require sequential row writes, can't handle rotation in streaming)
-@@ -305,15 +316,29 @@ void handleDisconnectedState()
+@@ -285,7 +303,12 @@ void handleConnectedState()
+     }
+ 
+     Logger::log<Logger::Topic::IMAGE>("Update available, downloading...\n");
+-    downloadAndDisplayImage(httpClient);
++    if (!downloadAndDisplayImage(httpClient))
++    {
++      Logger::log<Logger::Level::WARNING, Logger::Topic::IMAGE>(
++        "Image incomplete, retrying soon\n");
++      StateManager::setSleepDuration(IMAGE_RETRY_SECONDS);
++    }
+   }
+   else
+   {
+@@ -305,15 +328,29 @@ void handleDisconnectedState()
    // Reset timestamp to force update on next successful connection
    StateManager::setTimestamp(0);
  
@@ -216,7 +268,7 @@ index 3db52d1..73db1d8 100644
    }
  }
  
-@@ -394,6 +419,8 @@ void setup()
+@@ -394,6 +431,8 @@ void setup()
    else
      handleDisconnectedState();
  
