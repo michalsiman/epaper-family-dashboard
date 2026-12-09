@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -45,6 +45,7 @@ F_NDLBL = _f("Semibold", 14)
 F_ND = _f("Bold", 32)
 F_DAY = _f("Bold", 28)
 F_DAYSUB = _f("Regular", 18)
+F_DAYMAX = _f("Bold", 26)
 F_NAME = _f("Semibold", 28)
 F_TIME = _f("Semibold", 23)
 F_EVT = _f("Regular", 23)
@@ -87,6 +88,7 @@ class Panel:
     nameday_tomorrow: str = ""
     venku_now: str = ""       # WU average around Lelov
     floor: str = ""       # extra temperature sensor (e.g. under the floor)
+    day_forecast: dict = field(default_factory=dict)  # date -> (condition text, max "5°", min "2°")
 
 
 # person: key, display name, emoji
@@ -286,6 +288,14 @@ def render_dashboard(events: list[Event], panel: Panel, now: dt.datetime,
             sub = f"{dd.day}. {dd.month}."
         d.text((cx + 20, HEADER_H + 7), label, font=F_DAY, fill=INK if is_today else SOFT)
         d.text((cx + 20, HEADER_H + 34), sub, font=F_DAYSUB, fill=FAINT)
+        fc = panel.day_forecast.get(dd)
+        if fc:  # the day's forecast at the right: an icon, the day's high over the night's low
+            cond, t_max, t_min = fc
+            rx_ = cx + col_w - 16
+            _rtext(d, rx_, HEADER_H + 5, t_max, F_DAYMAX, INK if is_today else SOFT)
+            _rtext(d, rx_, HEADER_H + 34, t_min, F_DAYSUB, FAINT)
+            tw = max(d.textlength(t_max, font=F_DAYMAX), d.textlength(t_min, font=F_DAYSUB))
+            draw_weather_icon(d, rx_ - tw - 26, HEADER_H + 31, 34, cond)
         if is_today:
             d.rectangle([cx, HEADER_H + 1, cx + col_w, HEADER_H + 5], fill=INK)
 

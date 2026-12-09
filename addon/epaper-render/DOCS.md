@@ -24,6 +24,7 @@ Kalendáře se čtou z HA přes Supervisor (není potřeba žádný ruční toke
 | Volba | Výchozí | Popis |
 |---|---|---|
 | `lat`, `lon` | 49.627, 13.159 | poloha pro počasí (Open-Meteo) |
+| `forecast_entity` | prázdné | předpověď z HA pro horní lištu a pro každý den (max. přes den / min. v noci): entita `weather.*`, nebo senzor s atributy `daily` a `current`; prázdné = Open-Meteo jen pro dnešek |
 | `days` | 3 | kolik dní zobrazit (dnes/zítra/pozítří) |
 | `refresh_minutes` | 60 | jak často se deska probouzí přes den |
 | `night_from`, `night_to` | 23, 6 | v noci deska spí až do `night_to` |

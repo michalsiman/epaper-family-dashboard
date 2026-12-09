@@ -27,7 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 
 from render import Panel, render_dashboard, quantize_8g
-from weather import fetch_weather_safe
+from weather import fetch_forecast_safe
 from ha import fetch_events, expand_all_day_spans, set_state, get_state_value
 from ics import fetch_ics_events
 from namedays import nameday
@@ -64,8 +64,10 @@ NIGHT_FROM = int(opt("night_from", "NIGHT_FROM", 23))
 NIGHT_TO = int(opt("night_to", "NIGHT_TO", 6))
 VENKU_ENTITY = opt("venku_entity", "VENKU_ENTITY", "sensor.outdoor_temp_avg")
 FLOOR_ENTITY = opt("floor_entity", "FLOOR_ENTITY", "sensor.floor_temp")
+# a HA forecast for the header and each day (a weather entity, or a sensor with daily/current); empty = Open-Meteo
+FORECAST_ENTITY = opt("forecast_entity", "FORECAST_ENTITY", "")
 STATE_TTL = 300
-RENDER_VERSION = "10"  # bump to force a redraw after a visual-only change
+RENDER_VERSION = "11"  # bump to force a redraw after a visual-only change
 
 
 def _fmt_temp(v) -> str:
@@ -109,7 +111,7 @@ def build_state(now: dt.datetime):
     for ics_key, ics_url in ICS_SOURCES:
         events += fetch_ics_events(ics_url, ics_key, start, end)
     events = expand_all_day_spans(events, day_dates)
-    w = fetch_weather_safe(LAT, LON)
+    w = fetch_forecast_safe(HA_BASE, HA_TOKEN, FORECAST_ENTITY, LAT, LON)
     nd = nameday(now.date())
     nd2 = nameday(now.date() + dt.timedelta(days=1))
     venku = _fmt_temp(get_state_value(HA_BASE, HA_TOKEN, VENKU_ENTITY))
@@ -124,7 +126,8 @@ def build_state(now: dt.datetime):
 
     panel = Panel(condition=w["condition"], temp_out=w["temp_out"],
                   t_min=w["t_min"], t_max=w["t_max"], nameday=nd,
-                  nameday_tomorrow=nd2, venku_now=venku, floor=mob)
+                  nameday_tomorrow=nd2, venku_now=venku, floor=mob,
+                  day_forecast={dt.date.fromisoformat(k): v for k, v in w.get("days", {}).items()})
     img = quantize_8g(render_dashboard(events, panel, now, days=DAYS))
     buf = BytesIO()
     img.save(buf, "PNG")

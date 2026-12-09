@@ -24,6 +24,7 @@ options:
   night_to: 6
   venku_entity: sensor.outdoor_temp_avg
   floor_entity: sensor.floor_temp
+  forecast_entity: ""
   calendars:
     - key: me
       entity: calendar.me
@@ -43,6 +44,7 @@ schema:
   night_to: int(0,23)
   venku_entity: str
   floor_entity: str
+  forecast_entity: str?
   calendars:
     - key: str
       entity: str?
