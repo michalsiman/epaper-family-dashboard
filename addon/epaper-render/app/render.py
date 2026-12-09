@@ -86,7 +86,7 @@ class Panel:
     t_max: str = ""
     nameday: str = ""
     nameday_tomorrow: str = ""
-    venku_now: str = ""       # WU average around Lelov
+    venku_now: str = ""       # outdoor temperature now (e.g. an average of nearby stations)
     floor: str = ""       # extra temperature sensor (e.g. under the floor)
     day_forecast: dict = field(default_factory=dict)  # date -> (condition text, max "5°", min "2°")
 
